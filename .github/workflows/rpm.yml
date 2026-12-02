@@ -1,0 +1,48 @@
+# Builds the RPMs with the Sailfish OS Platform SDK (Docker images by coderus).
+# Runs on every v* tag (and attaches the RPMs to that GitHub release) or by hand from the Actions tab.
+# Built against an older SDK so the packages also install on older Sailfish OS versions.
+name: Build RPMs
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SFOS_VERSION: 4.6.0.13
+
+jobs:
+  rpm:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [aarch64, armv7hl]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          mkdir -p output
+          docker run --rm --privileged -v "$PWD:/share" \
+            "coderus/sailfishos-platform-sdk-${{ matrix.arch }}:$SFOS_VERSION" \
+            /bin/bash -c "set -e; mkdir -p ~/build; cp -a /share/. ~/build/; cd ~/build;
+                          mb2 -t SailfishOS-$SFOS_VERSION-${{ matrix.arch }} build;
+                          sudo cp RPMS/*.rpm /share/output/"
+          ls -l output
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-${{ matrix.arch }}
+          path: output/*.rpm
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "" 2>/dev/null || true
+          gh release upload "$GITHUB_REF_NAME" output/*.rpm --clobber

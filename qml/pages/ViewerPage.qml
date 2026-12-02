@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Nemo.KeepAlive 1.2
+import QtFeedback 5.0
 import harbour.vncfish 1.0
 import "../components"
 
@@ -18,7 +19,11 @@ Page {
     readonly property int fbH: Math.max(1, vnc.framebufferHeight)
     readonly property real fitZoom: Math.min(flick.width / fbW, flick.height / fbH)
     property real zoom: 1
-    property bool mouseMode: false     // drag with the left button held
+    // touchpad: one finger moves the cursor like a laptop touchpad, two fingers zoom and pan.
+    // direct: tap where you touch, one finger pans.
+    property bool touchpad: storage.value("touchMode", "touchpad") !== "direct"
+    property real curX: 0   // cursor position in remote pixels (fractional while moving)
+    property real curY: 0
     property bool showKeys: false
     property int lastX: 0
     property int lastY: 0
@@ -80,6 +85,36 @@ Page {
         flick.contentY = Math.max(0, Math.min(view.y + fy * zoom - vy, flick.contentHeight - flick.height))
     }
 
+    function setTouchpad(on) {
+        touchpad = on
+        storage.setValue("touchMode", on ? "touchpad" : "direct")
+    }
+
+    // move the cursor by a finger movement (viewport pixels), with a little acceleration
+    function moveCursor(dx, dy, buttons) {
+        var d = Math.sqrt(dx * dx + dy * dy)
+        var k = (d < 3 ? 0.6 : d > 20 ? 1.6 : 1) / zoom
+        curX = Math.max(0, Math.min(fbW - 1, curX + dx * k))
+        curY = Math.max(0, Math.min(fbH - 1, curY + dy * k))
+        lastX = Math.floor(curX)
+        lastY = Math.floor(curY)
+        vnc.pointerEvent(lastX, lastY, buttons)
+        followCursor()
+    }
+
+    // scroll the view so that the cursor stays visible when zoomed in
+    function followCursor() {
+        var m = Theme.itemSizeSmall
+        var cx = view.x + curX * zoom, cy = view.y + curY * zoom
+        var x = flick.contentX, y = flick.contentY
+        if (cx < x + m) x = cx - m
+        else if (cx > x + flick.width - m) x = cx - flick.width + m
+        if (cy < y + m) y = cy - m
+        else if (cy > y + flick.height - m) y = cy - flick.height + m
+        flick.contentX = Math.max(0, Math.min(x, flick.contentWidth - flick.width))
+        flick.contentY = Math.max(0, Math.min(y, flick.contentHeight - flick.height))
+    }
+
     Component.onCompleted: if (!askPassword) start()
     Component.onDestruction: {
         vnc.disconnectFromServer()
@@ -96,7 +131,11 @@ Page {
                 askPassword = true
             }
         }
-        onFramebufferSizeChanged: fit()
+        onFramebufferSizeChanged: {
+            fit()
+            curX = fbW / 2; curY = fbH / 2
+            lastX = Math.floor(curX); lastY = Math.floor(curY)
+        }
     }
     onFitZoomChanged: if (zoom < fitZoom || Math.abs(zoom - fitZoom) < 0.02) zoom = fitZoom
 
@@ -108,13 +147,14 @@ Page {
         anchors { top: parent.top; left: parent.left; right: parent.right; bottom: toolbar.top }
         visible: connected
         clip: true
-        interactive: !mouseMode
+        interactive: !touchpad
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: Math.max(width, fbW * zoom)
         contentHeight: Math.max(height, fbH * zoom)
 
         PinchArea {
             id: pinch
+            enabled: !touchpad
             width: flick.contentWidth
             height: flick.contentHeight
             property real startZoom: 1
@@ -130,26 +170,117 @@ Page {
                 width: fbW * zoom
                 height: fbH * zoom
 
+                // direct touch: tap where you touch
                 MouseArea {
                     anchors.fill: parent
-                    preventStealing: mouseMode
+                    enabled: !touchpad
                     function fx(m) { return Math.floor(m.x / zoom) }
                     function fy(m) { return Math.floor(m.y / zoom) }
+                    function at(m) { lastX = fx(m); lastY = fy(m); curX = lastX; curY = lastY }
 
-                    onClicked: if (!mouseMode) { lastX = fx(mouse); lastY = fy(mouse); page.click(lastX, lastY, 1) }
-                    onDoubleClicked: if (!mouseMode) page.click(fx(mouse), fy(mouse), 1)
-                    onPressAndHold: if (!mouseMode) { lastX = fx(mouse); lastY = fy(mouse); page.click(lastX, lastY, 4) }
+                    onClicked: { at(mouse); page.click(lastX, lastY, 1) }
+                    onDoubleClicked: page.click(fx(mouse), fy(mouse), 1)
+                    onPressAndHold: { at(mouse); page.click(lastX, lastY, 4) }
+                }
 
-                    onPressed: if (mouseMode) { lastX = fx(mouse); lastY = fy(mouse); vnc.pointerEvent(lastX, lastY, 1) }
-                    onPositionChanged: if (mouseMode && pressed) { lastX = fx(mouse); lastY = fy(mouse); vnc.pointerEvent(lastX, lastY, 1) }
-                    onReleased: if (mouseMode) vnc.pointerEvent(fx(mouse), fy(mouse), 0)
-                    onCanceled: if (mouseMode) vnc.pointerEvent(lastX, lastY, 0)
+                // local cursor so movement shows at once (tip at curX, curY)
+                Canvas {
+                    id: cursor
+                    visible: touchpad
+                    width: Theme.iconSizeSmall * 0.8
+                    height: width * 1.4
+                    x: curX * zoom
+                    y: curY * zoom
+                    onPaint: {
+                        var c = getContext("2d"), w = width, h = height
+                        c.reset()
+                        c.beginPath()
+                        c.moveTo(1, 1); c.lineTo(1, h * 0.8); c.lineTo(w * 0.3, h * 0.6)
+                        c.lineTo(w * 0.5, h - 1); c.lineTo(w * 0.65, h * 0.93); c.lineTo(w * 0.47, h * 0.56)
+                        c.lineTo(w - 1, h * 0.55); c.closePath()
+                        c.fillStyle = "white"; c.fill()
+                        c.lineWidth = 1.5; c.strokeStyle = "black"; c.stroke()
+                    }
                 }
             }
         }
         HorizontalScrollDecorator {}
         VerticalScrollDecorator {}
     }
+
+    // touchpad: covers the visible area; one finger moves the cursor, two fingers zoom and pan
+    PinchArea {
+        id: pad
+        anchors.fill: flick
+        enabled: touchpad && connected
+        visible: enabled
+        property real startZoom: 1
+        property point prev
+
+        onPinchStarted: { startZoom = page.zoom; prev = pinch.center }
+        onPinchUpdated: {
+            page.zoomAround(startZoom * pinch.scale, flick.contentX + pinch.center.x, flick.contentY + pinch.center.y)
+            // pan with the fingers
+            flick.contentX = Math.max(0, Math.min(flick.contentX - (pinch.center.x - prev.x), flick.contentWidth - flick.width))
+            flick.contentY = Math.max(0, Math.min(flick.contentY - (pinch.center.y - prev.y), flick.contentHeight - flick.height))
+            prev = pinch.center
+        }
+
+        MouseArea {
+            id: padMouse
+            anchors.fill: parent
+            preventStealing: true
+            property real px
+            property real py
+            property real travel
+            property real holdTravel
+            property bool held: false      // long press happened
+            property bool dragging: false  // left button held down on the computer
+
+            Timer {
+                id: holdTimer
+                interval: 450
+                onTriggered: { padMouse.held = true; padMouse.holdTravel = padMouse.travel; buzz.play() }
+            }
+
+            onPressed: {
+                px = mouse.x; py = mouse.y; travel = 0
+                held = false; dragging = false
+                holdTimer.restart()
+            }
+            onPositionChanged: {
+                var dx = mouse.x - px, dy = mouse.y - py
+                px = mouse.x; py = mouse.y
+                travel += Math.abs(dx) + Math.abs(dy)
+                if (!held && travel > Theme.startDragDistance / 2)
+                    holdTimer.stop()
+                if (held && !dragging && travel - holdTravel > Theme.startDragDistance / 2) {
+                    dragging = true
+                    vnc.pointerEvent(lastX, lastY, 1)
+                }
+                if (travel > Theme.startDragDistance / 2 || dragging)
+                    page.moveCursor(dx, dy, dragging ? 1 : 0)
+            }
+            onReleased: {
+                holdTimer.stop()
+                if (dragging)
+                    vnc.pointerEvent(lastX, lastY, 0)
+                else if (held)
+                    page.click(lastX, lastY, 4)           // long press: right click
+                else if (travel <= Theme.startDragDistance / 2)
+                    page.click(lastX, lastY, 1)           // tap: left click
+                held = dragging = false
+            }
+            onCanceled: {
+                holdTimer.stop()
+                if (dragging)
+                    vnc.pointerEvent(lastX, lastY, 0)
+                held = dragging = false
+            }
+        }
+    }
+
+    ThemeEffect { id: buzz; effect: ThemeEffect.PressWeak }
 
     // ---- keyboard: an invisible text input whose changes are forwarded as key presses ----
     TextInput {
@@ -258,8 +389,8 @@ Page {
                 }
                 KeyButton {
                     width: mainRow.bw; icon: "image://theme/icon-m-mouse"
-                    checked: mouseMode
-                    onClicked: mouseMode = !mouseMode
+                    checked: touchpad
+                    onClicked: page.setTouchpad(!touchpad)
                 }
                 KeyButton {
                     id: scrollUp

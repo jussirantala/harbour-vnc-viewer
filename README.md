@@ -11,8 +11,10 @@ no dependencies beyond what Sailfish OS ships.
 - RFB 3.3, 3.7 and 3.8; security types None, VNC password and TightVNC
 - Encodings: Raw, CopyRect, Hextile, Zlib, ZRLE, Tight (including JPEG), plus DesktopSize and LastRect
 - Adjustable JPEG quality for Tight servers
-- Tap to click, double-tap to double-click, long press to right-click, drag to pan, pinch to zoom
-- Mouse mode for dragging with the button held (selecting text, moving windows)
+- **Touchpad mode** (default): drag one finger to move the pointer, tap to click, long press to
+  right-click, long press and drag to hold the button (select text, move windows); two fingers
+  zoom and move the view, which also follows the pointer when zoomed in
+- **Direct touch mode**: tap where you want to click, long press to right-click, drag to pan, pinch to zoom
 - Keyboard: text input (including non-Latin characters), Esc, Tab, arrows, Home/End, PgUp/PgDn,
   F1–F12, latching Ctrl/Alt/Shift/Win, Ctrl+Alt+Del
 - Clipboard both ways: the server's clipboard goes to the phone, and a toolbar button pastes the
@@ -38,7 +40,7 @@ On a Sailfish OS device with `rpm-build`, `qt5-qmake`, `libsailfishapp-devel`, `
 C++ compiler, or in the Sailfish SDK:
 
 ```sh
-git archive --prefix=harbour-vncfish-0.1.0/ -o ~/rpmbuild/SOURCES/harbour-vncfish-0.1.0.tar.bz2 HEAD
+git archive --prefix=harbour-vncfish-0.1.1/ -o ~/rpmbuild/SOURCES/harbour-vncfish-0.1.1.tar.bz2 HEAD
 rpmbuild -bb rpm/harbour-vncfish.spec
 ```
 

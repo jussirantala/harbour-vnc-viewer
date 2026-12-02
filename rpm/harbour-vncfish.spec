@@ -1,6 +1,6 @@
 Name:       harbour-vncfish
 Summary:    VNC remote desktop viewer
-Version:    0.1.0
+Version:    0.1.1
 Release:    1
 License:    MIT
 URL:        https://github.com/jussirantala/harbour-vncfish

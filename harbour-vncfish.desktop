@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VNCfish
+Comment=Remote desktop viewer for VNC servers
+Icon=harbour-vncfish
+Exec=harbour-vncfish
+
+[X-Sailjail]
+Permissions=Internet
+OrganizationName=io.github.jussirantala
+ApplicationName=harbour-vncfish

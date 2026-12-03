@@ -1,0 +1,32 @@
+#!/bin/sh
+# Runs the tests that work on this machine and blocks the commit if one fails.
+# It tests the working tree, so unstaged changes count too.
+# Install once per clone:  git config core.hooksPath .githooks
+# Skip in an emergency:    git commit --no-verify
+set -e
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+if command -v python3 >/dev/null 2>&1; then
+    echo "pre-commit: Python checks"
+    python3 -m unittest discover -s tests/python -q
+else
+    echo "pre-commit: python3 not found, skipping the Python checks"
+fi
+
+# the C++ tests need a compiler, qmake and the Qt/zlib headers; build them out of tree
+QMAKE=$(command -v qmake-qt5 || command -v qmake || true)
+if [ -n "$QMAKE" ] && command -v g++ >/dev/null 2>&1; then
+    echo "pre-commit: C++ tests"
+    build="${TMPDIR:-/tmp}/harbour-vncfish-tests-$(id -u)"
+    mkdir -p "$build"
+    (
+        cd "$build"
+        "$QMAKE" "$root/tests/tests.pro" >/dev/null
+        make -s -j4 >/dev/null
+        ./tests >test.log 2>&1 || { cat test.log; exit 1; }
+        tail -n 1 test.log
+    )
+else
+    echo "pre-commit: no qmake/g++, skipping the C++ tests (CI runs them)"
+fi

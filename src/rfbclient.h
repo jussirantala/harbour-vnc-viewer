@@ -88,7 +88,7 @@ private:
     int m_fbWidth = 0;
     int m_fbHeight = 0;
     bool m_paused = false;
-    int m_quality = 6;
+    std::atomic<int> m_quality{6}; // also read by the worker thread
     bool m_authFailed = false;
 
     mutable QMutex m_fbMutex;

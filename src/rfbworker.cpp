@@ -483,8 +483,12 @@ void RfbWorker::framebufferUpdate()
         requestUpdate(false);
     else if (!m_client->m_pausedFlag)
         requestUpdate(true);
-    else
+    else {
         m_client->m_updatePending = false; // resumed later by RfbClient::setPaused(false)
+        // setPaused(false) may have run between the checks above and seen the old pending flag
+        if (!m_client->m_pausedFlag && !m_client->m_updatePending.exchange(true))
+            requestUpdate(true);
+    }
 }
 
 // ---- drawing ----

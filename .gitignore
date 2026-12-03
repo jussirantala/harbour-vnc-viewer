@@ -4,3 +4,5 @@ moc_*
 Makefile
 .qmake.stash
 *.rpm
+tests/tests
+__pycache__/

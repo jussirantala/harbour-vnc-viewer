@@ -1,0 +1,24 @@
+#!/bin/sh
+# Rejects commit messages whose first line is not a Conventional Commit, e.g.
+# "fix(rfb): handle zero-sized rectangles". Messages git writes itself (merge, revert,
+# fixup!/squash!/amend!) are allowed. Enable with: git config core.hooksPath .githooks
+
+msg_file=$1
+# First line that is neither a comment nor blank (git strips both later).
+first_line=$(grep -v -E '^(#|[[:space:]]*$)' "$msg_file" | head -n 1)
+
+if printf '%s\n' "$first_line" | grep -q -E \
+    '^(Merge |Revert "|fixup! |squash! |amend! )'; then
+    exit 0
+fi
+
+if printf '%s\n' "$first_line" | grep -q -E \
+    '^(feat|fix|docs|test|refactor|perf|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: .+'; then
+    exit 0
+fi
+
+echo "commit-msg: first line is not a Conventional Commit:" >&2
+echo "  $first_line" >&2
+echo "Use '<type>(<optional scope>): <summary>' with type one of" >&2
+echo "feat fix docs test refactor perf build ci chore revert (see AGENTS.md)." >&2
+exit 1

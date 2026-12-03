@@ -1,0 +1,49 @@
+# Checks that every pushed or proposed commit message follows Conventional Commits
+# (commitlint.config.js). Merge commits are skipped.
+name: Commit lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  commit-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install commitlint
+        run: npm install --no-save --no-package-lock @commitlint/cli@19 @commitlint/config-conventional@19
+
+      - name: Lint commit messages
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            from=$PR_BASE
+            to=$PR_HEAD
+          else
+            from=$PUSH_BEFORE
+            to=$PUSH_HEAD
+          fi
+          # New branch (all-zero SHA) or force push to a commit we do not have:
+          # lint only the newest commit.
+          if [ -z "$from" ] || [ "$from" = 0000000000000000000000000000000000000000 ] \
+             || ! git cat-file -e "$from^{commit}" 2>/dev/null; then
+            from=$(git rev-parse "$to^" 2>/dev/null || true)
+          fi
+          if [ -z "$from" ]; then
+            git log -1 --format=%B "$to" | npx --no-install commitlint
+          else
+            npx --no-install commitlint --from "$from" --to "$to"
+          fi

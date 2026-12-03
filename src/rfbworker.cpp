@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <new>
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -47,6 +48,15 @@ void putU32(QByteArray &b, quint32 v) { putU16(b, quint16(v >> 16)); putU16(b, q
 
 RfbError fail(const QString &msg, bool auth = false) { return RfbError{msg, auth}; }
 
+// QImage reports a failed allocation as a null image, which must not be written to
+QImage newImage(int w, int h)
+{
+    QImage img(w, h, QImage::Format_RGB32);
+    if (img.isNull())
+        throw std::bad_alloc();
+    return img;
+}
+
 // bounds-checked reader over a decompressed buffer
 struct Reader
 {
@@ -63,12 +73,14 @@ struct Reader
         return r;
     }
     quint8 u8() { return *take(1); }
+    // a run never needs to be longer than a 64x64 tile; saturate so bad data cannot overflow
     int runLength()
     {
         int n = 1, b;
         do {
             b = u8();
-            n += b;
+            if (n <= 64 * 64)
+                n += b;
         } while (b == 255);
         return n;
     }
@@ -361,7 +373,10 @@ void RfbWorker::serverInit()
     const int w = u16();
     const int h = u16();
     skip(16); // server pixel format; we set our own below
-    const QString name = QString::fromUtf8(bytes(qMin<quint32>(u32(), 4096)));
+    const quint32 nameLength = u32();
+    const QByteArray nameBytes = bytes(qMin<quint32>(nameLength, 4096));
+    skip(nameLength - quint32(nameBytes.size())); // keep the stream in sync after a long name
+    const QString name = QString::fromUtf8(nameBytes);
     if (m_tight) {
         const int serverMsgs = u16(), clientMsgs = u16(), encodings = u16();
         skip(2);
@@ -383,7 +398,7 @@ void RfbWorker::resizeFramebuffer(int w, int h)
         throw fail(tr("Invalid screen size %1×%2").arg(w).arg(h));
     {
         QMutexLocker lock(&m_client->m_fbMutex);
-        m_client->m_fb = QImage(w, h, QImage::Format_RGB32);
+        m_client->m_fb = newImage(w, h);
         m_client->m_fb.fill(Qt::black);
     }
     m_width = w;
@@ -498,7 +513,7 @@ void RfbWorker::fill(int x, int y, int w, int h, quint32 color)
 
 void RfbWorker::decodeRaw(int x, int y, int w, int h)
 {
-    QImage img(w, h, QImage::Format_RGB32);
+    QImage img = newImage(w, h);
     QByteArray row(4 * w, Qt::Uninitialized);
     for (int r = 0; r < h; ++r) {
         readExact(row.data(), size_t(row.size()));
@@ -524,7 +539,7 @@ void RfbWorker::decodeCopyRect(int x, int y, int w, int h)
 
 void RfbWorker::decodeHextile(int x, int y, int w, int h)
 {
-    QImage img(w, h, QImage::Format_RGB32);
+    QImage img = newImage(w, h);
     quint32 bg = 0xff000000u, fg = 0xffffffffu;
     uchar px[4];
     auto readPixel = [&]() { readExact(px, 4); return pixel32(px); };
@@ -596,7 +611,9 @@ QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in)
     zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(in.constData()));
     zs.avail_in = uInt(in.size());
     int produced = 0;
-    while (zs.avail_in > 0) {
+    // keep going while input is left or the output filled up (zlib may still hold output then,
+    // which would otherwise leak into the next rectangle)
+    for (;;) {
         if (produced == out.size()) {
             if (out.size() > 512 * 1024 * 1024)
                 throw fail(tr("Compressed data too large"));
@@ -606,10 +623,12 @@ QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in)
         zs.avail_out = uInt(out.size() - produced);
         const int r = inflate(&zs, Z_SYNC_FLUSH);
         produced = out.size() - int(zs.avail_out);
-        if (r == Z_STREAM_END)
-            break;
-        if (r != Z_OK && !(r == Z_BUF_ERROR && zs.avail_out == 0))
+        if (r == Z_STREAM_END || (r == Z_BUF_ERROR && zs.avail_in == 0))
+            break; // Z_BUF_ERROR here: no input left and nothing more to output
+        if (r != Z_OK)
             throw fail(tr("Corrupt compressed data (zlib %1)").arg(r));
+        if (zs.avail_in == 0 && zs.avail_out > 0)
+            break;
     }
     out.resize(produced);
     return out;
@@ -618,7 +637,7 @@ QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in)
 void RfbWorker::decodeZlib(int x, int y, int w, int h)
 {
     const QByteArray data = inflateExact(m_zlib, bytes(u32()), 4 * w * h);
-    QImage img(w, h, QImage::Format_RGB32);
+    QImage img = newImage(w, h);
     const uchar *p = reinterpret_cast<const uchar *>(data.constData());
     for (int r = 0; r < h; ++r) {
         quint32 *out = reinterpret_cast<quint32 *>(img.scanLine(r));
@@ -660,6 +679,8 @@ void RfbWorker::decodeTight(int x, int y, int w, int h)
         if (img.isNull())
             throw fail(tr("Could not decode JPEG data"));
         img = img.convertToFormat(QImage::Format_RGB32);
+        if (img.width() > w || img.height() > h) // never draw outside the rectangle
+            img = img.copy(0, 0, qMin(img.width(), w), qMin(img.height(), h));
         blit(img, x, y);
         return;
     }
@@ -684,7 +705,7 @@ void RfbWorker::decodeTight(int x, int y, int w, int h)
     const QByteArray data = dataSize < 12 ? bytes(dataSize)
                                           : inflateExact(m_tightZ[stream], bytes(compactLength()), dataSize);
     const uchar *d = reinterpret_cast<const uchar *>(data.constData());
-    QImage img(w, h, QImage::Format_RGB32);
+    QImage img = newImage(w, h);
 
     if (filter == 1 && palette.size() == 2) {
         const int rowBytes = (w + 7) / 8;
@@ -731,7 +752,7 @@ void RfbWorker::decodeZrle(int x, int y, int w, int h)
 {
     const QByteArray data = inflateAll(m_zrle, bytes(u32()));
     Reader rd(data);
-    QImage img(w, h, QImage::Format_RGB32);
+    QImage img = newImage(w, h);
     quint32 pal[128];
     for (int ty = 0; ty < h; ty += 64) {
         const int th = qMin(64, h - ty);

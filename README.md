@@ -103,6 +103,21 @@ git config core.hooksPath .githooks
   the aarch64 and armv7hl RPMs with the Sailfish OS SDK, and publishes them as a GitHub release.
   The tag must match the spec's version, e.g. `git tag v0.1.1 && git push origin v0.1.1`.
 
+## Contributing
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+`<type>(<optional scope>): <summary>` with type `feat`, `fix`, `docs`, `test`, `refactor`,
+`perf`, `build`, `ci`, `chore` or `revert`, and body lines of at most 100 characters.
+`git config core.hooksPath .githooks` enables both hooks: `pre-commit` runs the tests and
+`commit-msg` rejects a first line that is not a Conventional Commit.
+
+CI checks every push and pull request:
+
+- Tests: `lint` (actionlint over the workflows, Python compile check) and `tests` (both suites).
+- Commit lint: `commit-lint` runs commitlint (`commitlint.config.js`) over the new commits.
+- PR title: `pr-title` checks that the pull request title, the squash-merge message, is a
+  Conventional Commit.
+
 ## License
 
 PolyForm Noncommercial 1.0.0: you may use, change and share this for any

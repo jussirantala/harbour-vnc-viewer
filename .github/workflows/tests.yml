@@ -1,0 +1,38 @@
+# Builds and runs the tests on a normal Linux machine: the Python checks and the C++ test
+# binary (tests/tests.pro), which drives the real RFB client code against a fake server.
+# Also called by rpm.yml before it builds a release.
+name: Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 5 and zlib
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qtbase5-dev qt5-qmake zlib1g-dev
+
+      - name: Python checks
+        run: python3 -m unittest discover -s tests/python -v
+
+      - name: Build the C++ tests
+        working-directory: tests
+        run: |
+          qmake
+          make -j"$(nproc)"
+
+      - name: Run the C++ tests
+        working-directory: tests
+        run: ./tests

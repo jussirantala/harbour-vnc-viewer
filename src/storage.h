@@ -20,6 +20,8 @@ public:
           m_settings(m_dir + QStringLiteral("/settings.ini"), QSettings::IniFormat)
     {
         QDir().mkpath(m_dir);
+        // keep others out of the directory: the settings file starts with default permissions
+        QFile::setPermissions(m_dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     }
 
     Q_INVOKABLE QVariant value(const QString &key, const QVariant &fallback = QVariant()) const

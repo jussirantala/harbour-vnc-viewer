@@ -200,6 +200,17 @@ void RfbWorker::connectSocket()
         const int one = 1;
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
         setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof one);
+        // Detect a silently dead link (server asleep, Wi-Fi lost) in about 20 s
+        // instead of hanging for hours: probe an idle connection every few
+        // seconds and drop it when sent data stays unacknowledged.
+        const int keepIdle = 10, keepIntvl = 5, keepCnt = 2;
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &keepIdle, sizeof keepIdle);
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &keepIntvl, sizeof keepIntvl);
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &keepCnt, sizeof keepCnt);
+#ifdef TCP_USER_TIMEOUT
+        const unsigned int userTimeoutMs = 20000;
+        setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &userTimeoutMs, sizeof userTimeoutMs);
+#endif
         m_fd = fd;
     }
     freeaddrinfo(res);

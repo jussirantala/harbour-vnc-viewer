@@ -1,58 +1,51 @@
 # VNCfish
 
-A VNC remote desktop viewer for Sailfish OS. Connect to a computer running a VNC server and
-use it from the phone with touch, pinch zoom, the on-screen keyboard and a toolbar of special keys.
+A VNC remote desktop viewer for Sailfish OS, with touch, pinch zoom, the on-screen keyboard and a
+toolbar of special keys.
 
-The RFB protocol is implemented directly in C++ (Qt 5.6 + zlib, no LibVNCServer), so the app has
-no dependencies beyond what Sailfish OS ships.
+The RFB protocol is implemented directly in C++ (Qt 5.6 + zlib, no LibVNCServer), so the app needs
+nothing beyond what Sailfish OS ships.
 
-## Features
+## Screenshot
 
-- RFB 3.3, 3.7 and 3.8; security types None, VNC password and TightVNC
-- Encodings: Raw, CopyRect, Hextile, Zlib, ZRLE, Tight (including JPEG), plus DesktopSize and LastRect
-- Adjustable JPEG quality for Tight servers
-- **Touchpad mode** (default): drag one finger to move the pointer, tap to click, long press to
-  right-click, long press and drag to hold the button (select text, move windows); two fingers
-  zoom and move the view, which also follows the pointer when zoomed in
-- **Direct touch mode**: tap where you want to click, long press to right-click, drag to pan, pinch to zoom
-- Keyboard: text input (including non-Latin characters), Esc, Tab, arrows, Home/End, PgUp/PgDn,
-  F1–F12, latching Ctrl/Alt/Shift/Win, Ctrl+Alt+Del
-- Clipboard both ways: the server's clipboard goes to the phone, and a toolbar button pastes the
-  phone's clipboard on the computer
-- Saved computers, passwords optional (asked on connect if not saved)
-- Cover shows the remote screen; screen updates pause while the app is in the background
-- Keeps the display on while connected
-
-The computers you keep are listed on one page, each with its address and whether a password
-is stored for it:
+Saved computers are listed on one page, each with its address and whether a password is stored.
+Both entries below ("Office desk", "Cellar sensor PC") and their addresses are made up.
 
 ![Saved servers](screenshots/servers.jpg)
 
-Both entries in that picture are made up ("Office desk", "Cellar sensor PC"), and so are
-the addresses.
+## Features
+
+| Area | Details |
+| --- | --- |
+| Protocol | RFB 3.3, 3.7 and 3.8; security types None, VNC password and TightVNC |
+| Encodings | Raw, CopyRect, Hextile, Zlib, ZRLE, Tight (including JPEG), DesktopSize, LastRect |
+| Quality | Adjustable JPEG quality for Tight servers |
+| Keyboard | Text input (including non-Latin characters), Esc, Tab, arrows, Home/End, PgUp/PgDn, F1-F12, latching Ctrl/Alt/Shift/Win, Ctrl+Alt+Del |
+| Clipboard | Server clipboard goes to the phone; a toolbar button pastes the phone's clipboard on the computer |
+| Computers | Saved list; password optional (asked on connect if not saved) |
+| System | Cover shows the remote screen; updates pause in the background; display stays on while connected |
+
+### Input modes
+
+| Mode | Pointer | Click | Right-click | Drag | Zoom and pan |
+| --- | --- | --- | --- | --- | --- |
+| Touchpad (default) | One finger moves the pointer | Tap | Long press | Long press and drag holds the button (select text, move windows) | Two fingers zoom and move the view; the view follows the pointer when zoomed in |
+| Direct touch | Tap where you want to click | Tap | Long press | Drag pans | Pinch to zoom |
 
 ## Install
 
-Download the RPM for your phone (`aarch64` for most current devices, `armv7hl` for older
-32-bit ones) from the [releases page](https://github.com/jussirantala/harbour-vncfish/releases)
-and install it, e.g. with `pkcon install-local harbour-vncfish-*.rpm` or from the file manager.
+Download the RPM for your phone (`aarch64` for most current devices, `armv7hl` for older 32-bit
+ones) from the [releases page](https://github.com/jussirantala/harbour-vncfish/releases), then
+install it from the file manager or with:
 
-## Server notes
+```sh
+pkcon install-local harbour-vncfish-*.rpm
+```
 
-- **TightVNC, TigerVNC, x11vnc, UltraVNC**: work with a VNC password.
-- **RealVNC Server**: set *Encryption* to "Prefer off" and *Authentication* to "VNC password".
-- **macOS Screen Sharing**: enable "VNC viewers may control screen with password".
-- VNC itself is **not encrypted** (the VNC password challenge is weak too). Use it on your own
-  network, or through a VPN or SSH tunnel.
+### Build
 
-Saved passwords are stored unencrypted in the app's settings file
-(`~/.config/io.github.jussirantala/harbour-vncfish/settings.ini`); the file and its directory
-are readable only by you.
-
-## Build
-
-On a Sailfish OS device with `rpm-build`, `qt5-qmake`, `libsailfishapp-devel`, `zlib-devel` and a
-C++ compiler, or in the Sailfish SDK:
+Requires a Sailfish OS device with `rpm-build`, `qt5-qmake`, `libsailfishapp-devel`,
+`zlib-devel` and a C++ compiler, or the Sailfish SDK.
 
 ```sh
 version=$(sed -n 's/^Version: *//p' rpm/harbour-vncfish.spec)
@@ -60,69 +53,87 @@ git archive --prefix=harbour-vncfish-$version/ -o ~/rpmbuild/SOURCES/harbour-vnc
 rpmbuild -bb rpm/harbour-vncfish.spec
 ```
 
-or `qmake && make` for a quick local build. The launcher icons are generated by
-`tools/make-icons` (Qt; run it with `QT_QPA_PLATFORM=minimal`).
+For a quick local build, run `qmake && make`. The launcher icons are generated by `tools/make-icons`
+(Qt; run it with `QT_QPA_PLATFORM=minimal`).
 
-## Tests
+## Server notes
 
-- **C++ tests** (`tests/tests.pro`): build the app's own `des.cpp`, `rfbclient.cpp` and
-  `rfbworker.cpp` without Sailfish headers and run them against a scripted VNC server on a
-  loopback socket. They cover DES against published vectors, the VNC password response,
-  address parsing, the RFB 3.3/3.8 handshake (None, VNC password, wrong/missing password,
-  unsupported security types), every encoding (Raw, CopyRect, Hextile, Zlib, ZRLE, Tight with
-  fill/copy/palette/gradient/JPEG, DesktopSize, LastRect), server and client messages, pausing,
-  and malformed server data (rectangles off screen, bad sizes, corrupt or truncated compressed
-  data, unknown messages), which must end in an error and never in a crash. Any Linux with
-  Qt 5 (QtCore, QtGui) and zlib will do, e.g. Ubuntu with `qtbase5-dev qt5-qmake zlib1g-dev`:
+| Server | Setup |
+| --- | --- |
+| TightVNC, TigerVNC, x11vnc, UltraVNC | Work with a VNC password |
+| RealVNC Server | Set *Encryption* to "Prefer off" and *Authentication* to "VNC password" |
+| macOS Screen Sharing | Enable "VNC viewers may control screen with password" |
 
-  ```sh
-  cd tests && qmake && make && ./tests
-  ```
+## Security
 
-- **Python checks** (`tests/python`, standard library only): `python3 -m unittest discover -s tests/python`.
-  `test_vnc_des.py` reads the DES tables out of `src/des.cpp` and checks them against published
-  DES vectors, using a Python copy of the algorithm; it mirrors the C++ code rather than running
-  it (the C++ tests do that with the same VNC vector). `test_project_files.py` checks that the QML
-  is ES5-only (as Qt 5.6 needs) with balanced brackets, that pages loaded by URL exist, and that
-  the desktop file, spec and `.pro` file agree with the sources.
+- VNC itself is **not encrypted**, and the VNC password challenge is weak. Use it on your own
+  network, or through a VPN or SSH tunnel.
+- Saved passwords are stored **unencrypted** in
+  `~/.config/io.github.jussirantala/harbour-vncfish/settings.ini`. The file and its directory are
+  readable only by you.
 
-### Pre-commit hook
+## Development
 
-`.githooks/pre-commit` runs the Python checks, and the C++ tests too when `qmake` and `g++`
-are installed (built out of tree under `/tmp`). It blocks the commit if anything fails.
-Enable it once per clone:
+### C++ tests
+
+`tests/tests.pro` builds the app's own `des.cpp`, `rfbclient.cpp` and `rfbworker.cpp` without
+Sailfish headers and runs them against a scripted VNC server on a loopback socket. Any Linux with
+Qt 5 (QtCore, QtGui) and zlib will do, e.g. Ubuntu with `qtbase5-dev qt5-qmake zlib1g-dev`.
+
+```sh
+cd tests && qmake && make && ./tests
+```
+
+They cover DES against published vectors, the VNC password response, address parsing, the RFB
+3.3/3.8 handshake (None, VNC password, wrong or missing password, unsupported security types),
+every encoding (Tight with fill, copy, palette, gradient and JPEG), server and client messages,
+and pausing. Malformed server data (rectangles off screen, bad sizes, corrupt or truncated
+compressed data, unknown messages) must end in an error, never a crash.
+
+### Python tests
+
+Standard library only: `python3 -m unittest discover -s tests/python`
+
+| File | Checks |
+| --- | --- |
+| `test_vnc_des.py` | DES tables read out of `src/des.cpp` against published DES vectors, using a Python copy of the algorithm (it mirrors the C++ code; the C++ tests run it with the same VNC vector) |
+| `test_project_files.py` | QML is ES5-only (as Qt 5.6 needs) with balanced brackets; pages loaded by URL exist; desktop file, spec and `.pro` agree with the sources |
+
+### Git hooks
+
+`.githooks/pre-commit` runs the Python checks, and the C++ tests too when `qmake` and `g++` are
+installed (built out of tree under `/tmp`). It blocks the commit if anything fails.
+`.githooks/commit-msg` rejects a first line that is not a Conventional Commit. Enable both once
+per clone:
 
 ```sh
 git config core.hooksPath .githooks
 ```
 
-## Continuous integration and releases
+### Continuous integration
 
-- `.github/workflows/tests.yml` runs both test suites on Ubuntu for every push and pull request.
-- `.github/workflows/rpm.yml` runs on a pushed `v*` tag (or by hand): it runs the tests, builds
-  the aarch64 and armv7hl RPMs with the Sailfish OS SDK, and publishes them as a GitHub release.
-  The tag must match the spec's version, e.g. `git tag v0.1.1 && git push origin v0.1.1`.
+| Workflow (`.github/workflows/`) | Trigger | Jobs |
+| --- | --- | --- |
+| `tests.yml` | Push, pull request | `lint` (actionlint, Python compile check), `tests` (both suites on Ubuntu) |
+| `commit-lint.yml` | Push, pull request | `commit-lint` (commitlint with `commitlint.config.js` over the new commits) |
+| `pr-title.yml` | Pull request | `pr-title` (title, the squash-merge message, is a Conventional Commit) |
+| `rpm.yml` | Pushed `v*` tag, manual | `tests`, `rpm` (aarch64 and armv7hl RPMs with the Sailfish OS SDK), `release` (GitHub release) |
+
+The release tag must match the spec's version, e.g. `git tag v0.1.1 && git push origin v0.1.1`.
 
 ## Contributing
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
-`<type>(<optional scope>): <summary>` with type `feat`, `fix`, `docs`, `test`, `refactor`,
-`perf`, `build`, `ci`, `chore` or `revert`, and body lines of at most 100 characters.
-`git config core.hooksPath .githooks` enables both hooks: `pre-commit` runs the tests and
-`commit-msg` rejects a first line that is not a Conventional Commit.
+`<type>(<optional scope>): <summary>`.
 
-CI checks every push and pull request:
-
-- Tests: `lint` (actionlint over the workflows, Python compile check) and `tests` (both suites).
-- Commit lint: `commit-lint` runs commitlint (`commitlint.config.js`) over the new commits.
-- PR title: `pr-title` checks that the pull request title, the squash-merge message, is a
-  Conventional Commit.
+- Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`.
+- Body lines are at most 100 characters.
+- Enable the hooks with `git config core.hooksPath .githooks` (see Git hooks above).
 
 ## License
 
-PolyForm Noncommercial 1.0.0: you may use, change and share this for any
-noncommercial purpose - your own phone, research, teaching, a club or a charity.
-You may not sell it, put it to commercial use, or sublicense it. Code taken
-from elsewhere keeps its own license.
+PolyForm Noncommercial 1.0.0: you may use, change and share this for any noncommercial purpose -
+your own phone, research, teaching, a club or a charity. You may not sell it, put it to
+commercial use, or sublicense it. Code taken from elsewhere keeps its own license.
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>

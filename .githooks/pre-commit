@@ -9,7 +9,7 @@ cd "$root"
 
 if command -v python3 >/dev/null 2>&1; then
     echo "pre-commit: Python checks"
-    python3 -m unittest discover -s tests/python -q
+    python3 -B -m unittest discover -s tests/python -q  # -B: no stale bytecode caches
 else
     echo "pre-commit: python3 not found, skipping the Python checks"
 fi

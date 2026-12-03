@@ -23,6 +23,14 @@ no dependencies beyond what Sailfish OS ships.
 - Cover shows the remote screen; screen updates pause while the app is in the background
 - Keeps the display on while connected
 
+The computers you keep are listed on one page, each with its address and whether a password
+is stored for it:
+
+![Saved servers](screenshots/servers.jpg)
+
+Both entries in that picture are made up ("Office desk", "Cellar sensor PC"), and so are
+the addresses.
+
 ## Server notes
 
 - **TightVNC, TigerVNC, x11vnc, UltraVNC**: work with a VNC password.

@@ -263,7 +263,12 @@ struct Session
     {
         sendUpdate(rects, count);
         const QByteArray req = server.read(10);
-        return req.size() == 10 && req[0] == 3 && req[1] == char(incremental ? 1 : 0);
+        if (req.size() == 10 && req[0] == 3 && req[1] == char(incremental ? 1 : 0))
+            return true;
+        waitFor([this] { return client.state() != RfbClient::Connected; }, 200);
+        fprintf(stderr, "  no update request; client state %d: %s\n", int(client.state()),
+                qPrintable(client.errorString()));
+        return false;
     }
 
     QRgb pixel(int x, int y) const { return client.framebuffer().pixel(x, y); }
@@ -611,8 +616,10 @@ void testZrle()
     put8(prle, 1);    // run of 2
     put8(prle, 1);    // one orange
     put8(prle, 0);    // one blue
-    const QByteArray rects = zrleRect(z, 0, 10, 4, 1, rle) + zrleRect(z, 0, 11, 3, 1, raw)
-                             + zrleRect(z, 0, 12, 4, 1, prle);
+    // separate statements: the shared zlib stream must compress the rectangles in order
+    QByteArray rects = zrleRect(z, 0, 10, 4, 1, rle);
+    rects += zrleRect(z, 0, 11, 3, 1, raw);
+    rects += zrleRect(z, 0, 12, 4, 1, prle);
     CHECK(s.update(rects, 3));
     CHECK_EQ(opaque(s.pixel(0, 10)), Red);
     CHECK_EQ(opaque(s.pixel(2, 10)), Red);
@@ -681,8 +688,10 @@ void testTight()
     QByteArray many;
     for (QRgb c : {Red, Green, Blue, White})
         putTPixel(many, c);
-    CHECK(s.update(fill + tightBasic(z0, 4, 0, 2, 1, 0, -1, QByteArray(), few)
-                   + tightBasic(z0, 8, 0, 2, 2, 0, -1, QByteArray(), many), 3));
+    QByteArray rects = fill;
+    rects += tightBasic(z0, 4, 0, 2, 1, 0, -1, QByteArray(), few);
+    rects += tightBasic(z0, 8, 0, 2, 2, 0, -1, QByteArray(), many);
+    CHECK(s.update(rects, 3));
     CHECK_EQ(opaque(s.pixel(0, 0)), Orange);
     CHECK_EQ(opaque(s.pixel(3, 3)), Orange);
     CHECK_EQ(opaque(s.pixel(4, 0)), Red);

@@ -1,5 +1,5 @@
-// Renders the VNCfish launcher icon: teal disc, white monitor with a small fish on its screen.
-// Usage: make-icons <outdir>   (writes <outdir>/<N>x<N>/harbour-vncfish.png)
+// Renders the VNC Viewer launcher icon: teal disc, white monitor.
+// Usage: make-icons <outdir>   (writes <outdir>/<N>x<N>/harbour-vnc-viewer.png)
 #include <QDir>
 #include <QGuiApplication>
 #include <QImage>
@@ -36,17 +36,6 @@ static bool render(int size, const QString &out)
     p.drawPath(stand);
     p.drawRoundedRect(QRectF(35 * u, 73 * u, 30 * u, 4 * u), 2 * u, 2 * u);
 
-    // fish on the screen
-    p.setBrush(QColor("#ffb43c"));
-    p.drawEllipse(QRectF(36 * u, 38 * u, 22 * u, 14 * u));
-    QPainterPath tail;
-    tail.moveTo(56 * u, 45 * u);
-    tail.lineTo(66 * u, 38 * u);
-    tail.lineTo(66 * u, 52 * u);
-    tail.closeSubpath();
-    p.drawPath(tail);
-    p.setBrush(QColor("#0e3440"));
-    p.drawEllipse(QPointF(42 * u, 43.5 * u), 1.8 * u, 1.8 * u);
     p.end();
     return img.save(out);
 }
@@ -59,7 +48,7 @@ int main(int argc, char **argv)
     for (int s : { 86, 108, 128, 172 }) {
         const QString dir = QString("%1/%2x%2").arg(argv[1]).arg(s);
         QDir().mkpath(dir);
-        if (!render(s, dir + "/harbour-vncfish.png"))
+        if (!render(s, dir + "/harbour-vnc-viewer.png"))
             return 1;
     }
     return 0;

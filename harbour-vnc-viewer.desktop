@@ -5,6 +5,7 @@ Name[fi]=VNC-katselin
 Comment=Remote desktop viewer for VNC servers
 Icon=harbour-vnc-viewer
 Exec=harbour-vnc-viewer
+X-Nemo-Application-Type=silica-qt5
 
 [X-Sailjail]
 Permissions=Internet

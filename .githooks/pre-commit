@@ -18,7 +18,7 @@ fi
 QMAKE=$(command -v qmake-qt5 || command -v qmake || true)
 if [ -n "$QMAKE" ] && command -v g++ >/dev/null 2>&1; then
     echo "pre-commit: C++ tests"
-    build="${TMPDIR:-/tmp}/harbour-vncfish-tests-$(id -u)"
+    build="${TMPDIR:-/tmp}/harbour-vnc-viewer-tests-$(id -u)"
     mkdir -p "$build"
     (
         cd "$build"

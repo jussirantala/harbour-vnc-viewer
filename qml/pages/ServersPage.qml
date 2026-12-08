@@ -10,7 +10,7 @@ Page {
         anchors.fill: parent
         model: app.servers
 
-        header: PageHeader { title: "VNCfish" }
+        header: PageHeader { title: qsTr("VNC Viewer") }
 
         PullDownMenu {
             MenuItem {

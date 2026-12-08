@@ -1,4 +1,4 @@
-# Unit and protocol tests for the parts of VNCfish that do not need Sailfish:
+# Unit and protocol tests for the parts of VNC Viewer that do not need Sailfish:
 # DES/VNC authentication, address parsing and the RFB client driven by a fake server.
 # Build and run on any Linux with Qt 5 and zlib:  cd tests && qmake && make && ./tests
 TEMPLATE = app
@@ -10,5 +10,5 @@ LIBS += -lz
 
 INCLUDEPATH += ../src
 
-SOURCES += tst_vncfish.cpp ../src/des.cpp ../src/rfbclient.cpp ../src/rfbworker.cpp
+SOURCES += tst_vnc_viewer.cpp ../src/des.cpp ../src/rfbclient.cpp ../src/rfbworker.cpp
 HEADERS += ../src/des.h ../src/rfbclient.h ../src/rfbworker.h

@@ -84,25 +84,25 @@ class Qml(unittest.TestCase):
 
 class Packaging(unittest.TestCase):
     def test_sailjail_names_match_main(self):
-        desktop = (ROOT / "harbour-vncfish.desktop").read_text()
+        desktop = (ROOT / "harbour-vnc-viewer.desktop").read_text()
         main = (ROOT / "src" / "main.cpp").read_text()
         org = re.search(r"^OrganizationName=(.+)$", desktop, re.M).group(1).strip()
         app = re.search(r"^ApplicationName=(.+)$", desktop, re.M).group(1).strip()
         self.assertIn('setOrganizationName(QStringLiteral("%s"))' % org, main)
         self.assertIn('setApplicationName(QStringLiteral("%s"))' % app, main)
-        self.assertIn("Exec=harbour-vncfish", desktop)
+        self.assertIn("Exec=harbour-vnc-viewer", desktop)
         self.assertIn("Permissions=Internet", desktop)
 
     def test_spec_version(self):
-        spec = (ROOT / "rpm" / "harbour-vncfish.spec").read_text()
+        spec = (ROOT / "rpm" / "harbour-vnc-viewer.spec").read_text()
         version = re.search(r"^Version:\s*(\S+)$", spec, re.M).group(1)
         self.assertRegex(version, r"^\d+\.\d+\.\d+$")
-        self.assertRegex(spec, r"(?m)^Name:\s*harbour-vncfish$")
+        self.assertRegex(spec, r"(?m)^Name:\s*harbour-vnc-viewer$")
 
     def test_sources_listed_in_pro(self):
-        pro = (ROOT / "harbour-vncfish.pro").read_text()
+        pro = (ROOT / "harbour-vnc-viewer.pro").read_text()
         for path in sorted((ROOT / "src").iterdir()):
-            self.assertIn("src/" + path.name, pro, "%s missing from harbour-vncfish.pro" % path.name)
+            self.assertIn("src/" + path.name, pro, "%s missing from harbour-vnc-viewer.pro" % path.name)
 
 
 if __name__ == "__main__":

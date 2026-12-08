@@ -56,9 +56,9 @@ jobs:
       - name: Check that the tag matches the spec version
         id: version
         run: |
-          version=$(sed -n 's/^Version:[[:space:]]*//p' rpm/harbour-vncfish.spec)
+          version=$(sed -n 's/^Version:[[:space:]]*//p' rpm/harbour-vnc-viewer.spec)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match Version $version in rpm/harbour-vncfish.spec" >&2
+            echo "Tag $GITHUB_REF_NAME does not match Version $version in rpm/harbour-vnc-viewer.spec" >&2
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -71,7 +71,7 @@ jobs:
 
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          name: VNCfish ${{ steps.version.outputs.version }}
+          name: VNC Viewer ${{ steps.version.outputs.version }}
           files: output/*.rpm
           fail_on_unmatched_files: true
           generate_release_notes: true

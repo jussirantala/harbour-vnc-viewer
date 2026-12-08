@@ -1,4 +1,4 @@
-// Tests for VNCfish's protocol code. Plain C++ with a tiny CHECK macro (no QtTest) so it builds
+// Tests for VNC Viewer's protocol code. Plain C++ with a tiny CHECK macro (no QtTest) so it builds
 // wherever the app's own Qt modules are available. The RFB tests run the real RfbClient/RfbWorker
 // against a scripted server on a loopback socket.
 

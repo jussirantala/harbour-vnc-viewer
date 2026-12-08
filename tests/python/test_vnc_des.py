@@ -74,7 +74,7 @@ def vnc_response(challenge, password):
     return out
 
 
-# Same vectors as tests/tst_vncfish.cpp. Dummy test passwords, not real credentials.
+# Same vectors as tests/tst_vnc_viewer.cpp. Dummy test passwords, not real credentials.
 VNC_VECTORS = [
     (bytes(range(16)), "test", "51a89fa0013d72c655019513af52c20c"),
 ]

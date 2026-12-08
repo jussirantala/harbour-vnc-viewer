@@ -1,6 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
-import harbour.vncfish 1.0
+import harbour.vncviewer 1.0
 
 CoverBackground {
     readonly property bool connected: vnc.state === RfbClient.Connected
@@ -20,7 +20,7 @@ CoverBackground {
     Image {
         visible: !connected
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.paddingLarge * 2 }
-        source: "/usr/share/icons/hicolor/128x128/apps/harbour-vncfish.png"
+        source: "/usr/share/icons/hicolor/128x128/apps/harbour-vnc-viewer.png"
         width: Theme.iconSizeLarge; height: width
     }
 
@@ -33,7 +33,7 @@ CoverBackground {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             truncationMode: TruncationMode.Fade
-            text: app.current ? (app.current.name || app.current.host) : "VNCfish"
+            text: app.current ? (app.current.name || app.current.host) : qsTr("VNC Viewer")
         }
         Label {
             width: parent.width

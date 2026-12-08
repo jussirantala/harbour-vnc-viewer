@@ -13,13 +13,13 @@
 
 int main(int argc, char *argv[])
 {
-    qmlRegisterType<RfbClient>("harbour.vncfish", 1, 0, "RfbClient");
-    qmlRegisterType<VncView>("harbour.vncfish", 1, 0, "VncView");
+    qmlRegisterType<RfbClient>("harbour.vncviewer", 1, 0, "RfbClient");
+    qmlRegisterType<VncView>("harbour.vncviewer", 1, 0, "VncView");
 
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
     // must match OrganizationName/ApplicationName in the desktop file's [X-Sailjail] section
-    app->setOrganizationName(QStringLiteral("io.github.jussirantala"));
-    app->setApplicationName(QStringLiteral("harbour-vncfish"));
+    app->setOrganizationName(QStringLiteral("harbour-vnc-viewer"));
+    app->setApplicationName(QStringLiteral("harbour-vnc-viewer"));
 
     Storage storage;
     QScopedPointer<QQuickView> view(SailfishApp::createView());

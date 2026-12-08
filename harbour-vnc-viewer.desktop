@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=VNC Viewer
+Name[fi]=VNC-katselin
+Comment=Remote desktop viewer for VNC servers
+Icon=harbour-vnc-viewer
+Exec=harbour-vnc-viewer
+
+[X-Sailjail]
+Permissions=Internet
+OrganizationName=harbour-vnc-viewer
+ApplicationName=harbour-vnc-viewer

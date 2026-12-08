@@ -1,6 +1,6 @@
 Name:       harbour-vnc-viewer
 Summary:    VNC remote desktop viewer
-Version:    0.1.1
+Version:    0.2.0
 Release:    1
 License:    PolyForm-Noncommercial-1.0.0
 URL:        https://github.com/jussirantala/harbour-vnc-viewer

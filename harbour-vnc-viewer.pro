@@ -1,6 +1,6 @@
 TARGET = harbour-vnc-viewer
 
-CONFIG += sailfishapp
+CONFIG += sailfishapp sailfishapp_i18n
 QT += quick
 LIBS += -lz
 
@@ -12,6 +12,9 @@ DISTFILES += qml/harbour-vnc-viewer.qml \
     qml/cover/*.qml \
     qml/components/*.qml \
     harbour-vnc-viewer.desktop \
-    rpm/harbour-vnc-viewer.spec
+    rpm/harbour-vnc-viewer.spec \
+    translations/*.ts
+
+TRANSLATIONS += translations/$${TARGET}-fi.ts
 
 SAILFISHAPP_ICONS = 86x86 108x108 128x128 172x172

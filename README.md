@@ -119,7 +119,7 @@ git config core.hooksPath .githooks
 | `pr-title.yml` | Pull request | `pr-title` (title, the squash-merge message, is a Conventional Commit) |
 | `rpm.yml` | Pushed `v*` tag, manual | `tests`, `rpm` (aarch64, armv7hl and i486 RPMs with the Sailfish OS SDK), `release` (GitHub release) |
 
-The release tag must match the spec's version, e.g. `git tag v0.1.1 && git push origin v0.1.1`.
+The release tag must match the spec's version, e.g. `git tag v0.2.0 && git push origin v0.2.0` for version 0.2.0.
 
 ## Contributing
 

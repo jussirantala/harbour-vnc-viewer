@@ -173,6 +173,11 @@
         <source>Invalid ZRLE tile type %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <location filename="../src/rfbworker.cpp" line="82"/>
+        <source>Truncated ZRLE data</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ServerDialog</name>

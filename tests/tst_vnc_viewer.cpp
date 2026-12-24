@@ -354,6 +354,9 @@ void testParseAddress()
     checkAddress(QStringLiteral("VNC://pc"), QStringLiteral("pc"), 5900);
     checkAddress(QStringLiteral("[fe80::1]:5905"), QStringLiteral("fe80::1"), 5905);
     checkAddress(QStringLiteral("[::1]"), QStringLiteral("::1"), 5900);
+    // what ServerDialog shows for an IPv6 computer must parse back unchanged
+    checkAddress(QStringLiteral("[fd00::5]"), QStringLiteral("fd00::5"), 5900);
+    checkAddress(QStringLiteral("[fd12:3456::10]:5901"), QStringLiteral("fd12:3456::10"), 5901);
     checkBadAddress(QString());
     checkBadAddress(QStringLiteral("pc:abc"));
     checkBadAddress(QStringLiteral("pc:70000"));
@@ -819,6 +822,19 @@ void testServerMessages()
     CHECK(waitFor([&s] { return s.bells == 1 && s.clipboard.size() == 1; }));
     CHECK(s.clipboard.value(0) == QString::fromLatin1("h\xe9llo"));
     CHECK(s.client.state() == RfbClient::Connected);
+
+    // clipboard text beyond 1 MB is dropped, and the stream stays in sync (the Bell still arrives)
+    const int hugeLen = 1024 * 1024 + 1000;
+    QByteArray big;
+    put8(big, 3);
+    big.append(QByteArray(3, 0));
+    put32(big, quint32(hugeLen));
+    big.append(QByteArray(hugeLen, 'x'));
+    put8(big, 2);
+    s.server.send(big);
+    CHECK(waitFor([&s] { return s.bells == 2 && s.clipboard.size() == 2; }));
+    CHECK_EQ(s.clipboard.value(1).size(), 1024 * 1024);
+    CHECK(s.client.state() == RfbClient::Connected);
 }
 
 void testClientMessages()
@@ -962,6 +978,14 @@ void testCorruptCompressedData()
         Deflater z;
         s.sendUpdate(zrleRect(z, 0, 0, 4, 4, QByteArray(1, char(17))), 1);
         CHECK(s.failsWith(QStringLiteral("Invalid ZRLE tile type 17")));
+    }
+    {
+        // far more data than a 4x4 rectangle can need is refused instead of inflated
+        Session s;
+        CHECK(s.start(8, 8));
+        Deflater z;
+        s.sendUpdate(zrleRect(z, 0, 0, 4, 4, QByteArray(8 * 1024 * 1024, char(0))), 1);
+        CHECK(s.failsWith(QStringLiteral("Compressed data too large")));
     }
     {
         Session s;

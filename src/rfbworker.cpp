@@ -2,7 +2,10 @@
 #include "rfbclient.h"
 #include "des.h"
 
+#include <QCoreApplication>
+#include <QMutex>
 #include <QMutexLocker>
+#include <QWaitCondition>
 #include <QStringList>
 #include <QVector>
 #include <QtEndian>
@@ -11,7 +14,9 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <new>
+#include <thread>
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -49,6 +54,20 @@ void putU32(QByteArray &b, quint32 v) { putU16(b, quint16(v >> 16)); putU16(b, q
 RfbError fail(const QString &msg, bool auth = false) { return RfbError{msg, auth}; }
 
 // QImage reports a failed allocation as a null image, which must not be written to
+// getaddrinfo() cannot be interrupted, so it runs on its own thread and the worker polls abort
+// while it waits. An abandoned lookup frees its result when it finally returns.
+struct Lookup
+{
+    QByteArray host;
+    QByteArray port;
+    QMutex mutex;
+    QWaitCondition done;
+    bool finished = false;
+    bool abandoned = false;
+    int rc = 0;
+    addrinfo *res = nullptr;
+};
+
 QImage newImage(int w, int h)
 {
     QImage img(w, h, QImage::Format_RGB32);
@@ -67,7 +86,7 @@ struct Reader
     const uchar *take(int n)
     {
         if (n < 0 || pos + n > len)
-            throw fail(QStringLiteral("Truncated ZRLE data"));
+            throw fail(QCoreApplication::translate("RfbWorker", "Truncated ZRLE data"));
         const uchar *r = p + pos;
         pos += n;
         return r;
@@ -159,13 +178,40 @@ void RfbWorker::run()
 
 void RfbWorker::connectSocket()
 {
-    addrinfo hints;
-    memset(&hints, 0, sizeof hints);
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
+    const std::shared_ptr<Lookup> lookup = std::make_shared<Lookup>();
+    lookup->host = m_host.toUtf8();
+    lookup->port = QByteArray::number(m_port);
+    std::thread([lookup] {
+        addrinfo hints;
+        memset(&hints, 0, sizeof hints);
+        hints.ai_family = AF_UNSPEC;
+        hints.ai_socktype = SOCK_STREAM;
+        addrinfo *found = nullptr;
+        const int result = getaddrinfo(lookup->host.constData(), lookup->port.constData(), &hints, &found);
+        QMutexLocker lock(&lookup->mutex);
+        if (lookup->abandoned) {
+            if (result == 0)
+                freeaddrinfo(found);
+            return;
+        }
+        lookup->rc = result;
+        lookup->res = found;
+        lookup->finished = true;
+        lookup->done.wakeAll();
+    }).detach();
+    int rc = 0;
     addrinfo *res = nullptr;
-    const QByteArray port = QByteArray::number(m_port);
-    const int rc = getaddrinfo(m_host.toUtf8().constData(), port.constData(), &hints, &res);
+    {
+        QMutexLocker lock(&lookup->mutex);
+        while (!lookup->finished && !abort)
+            lookup->done.wait(&lookup->mutex, 100);
+        if (!lookup->finished) {
+            lookup->abandoned = true;
+            throw fail(tr("Cancelled"));
+        }
+        rc = lookup->rc;
+        res = lookup->res;
+    }
     if (rc != 0)
         throw fail(tr("Cannot resolve %1: %2").arg(m_host, QString::fromLocal8Bit(gai_strerror(rc))));
 
@@ -449,7 +495,10 @@ void RfbWorker::messageLoop()
         case 3: {
             skip(3);
             const quint32 len = u32();
-            const QByteArray text = bytes(len);
+            // keep at most 1 MB; the rest of an oversized clipboard is read and dropped
+            const quint32 keep = qMin(len, quint32(1024 * 1024));
+            const QByteArray text = bytes(keep);
+            skip(len - keep);
             emit cutText(QString::fromLatin1(text));
             break;
         }
@@ -619,10 +668,10 @@ QByteArray RfbWorker::inflateExact(z_stream &zs, const QByteArray &in, int outSi
     return out;
 }
 
-QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in)
+QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in, int maxOut)
 {
     QByteArray out;
-    out.resize(qMax(4096, in.size() * 4));
+    out.resize(qMin(qMax(4096, in.size() * 4), maxOut + 1));
     zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(in.constData()));
     zs.avail_in = uInt(in.size());
     int produced = 0;
@@ -630,9 +679,9 @@ QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in)
     // which would otherwise leak into the next rectangle)
     for (;;) {
         if (produced == out.size()) {
-            if (out.size() > 512 * 1024 * 1024)
+            if (out.size() > maxOut)
                 throw fail(tr("Compressed data too large"));
-            out.resize(out.size() * 2);
+            out.resize(int(qMin(qint64(out.size()) * 2, qint64(maxOut) + 1)));
         }
         zs.next_out = reinterpret_cast<Bytef *>(out.data() + produced);
         zs.avail_out = uInt(out.size() - produced);
@@ -765,7 +814,10 @@ void RfbWorker::decodeTight(int x, int y, int w, int h)
 
 void RfbWorker::decodeZrle(int x, int y, int w, int h)
 {
-    const QByteArray data = inflateAll(m_zrle, bytes(u32()));
+    // a tile needs at most 1 + 3 bytes per pixel; 1 MB of slack covers padded run lengths
+    const qint64 tiles = qint64((w + 63) / 64) * ((h + 63) / 64);
+    const int maxOut = int(qMin(qint64(w) * h * 4 + tiles * 64 + 1024 * 1024, qint64(512) * 1024 * 1024));
+    const QByteArray data = inflateAll(m_zrle, bytes(u32()), maxOut);
     Reader rd(data);
     QImage img = newImage(w, h);
     quint32 pal[128];

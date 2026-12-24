@@ -73,7 +73,7 @@ private:
     quint32 compactLength();
 
     QByteArray inflateExact(z_stream &zs, const QByteArray &in, int outSize);
-    QByteArray inflateAll(z_stream &zs, const QByteArray &in);
+    QByteArray inflateAll(z_stream &zs, const QByteArray &in, int maxOut);
 
     RfbClient *m_client;
     QString m_host;

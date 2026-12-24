@@ -489,6 +489,8 @@ Page {
             TextSwitch {
                 id: rememberSwitch
                 visible: askPassword
+                // a saved password that failed stays saved unless the user replaces it
+                checked: !!server.password
                 text: qsTr("Save password")
                 description: qsTr("Stored unencrypted in the app's settings on this phone")
             }

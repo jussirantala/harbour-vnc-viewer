@@ -35,7 +35,7 @@ Both entries below ("Office desk", "Cellar sensor PC") and their addresses are m
 ## Install
 
 Download the RPM for your phone (`aarch64` for most current devices, `armv7hl` for older 32-bit
-ones) from the [releases page](https://github.com/jussirantala/harbour-vnc-viewer/releases), then
+ones; `i486` for the Sailfish OS emulator and x86 devices) from the [releases page](https://github.com/jussirantala/harbour-vnc-viewer/releases), then
 install it from the file manager or with:
 
 ```sh
@@ -45,7 +45,7 @@ pkcon install-local harbour-vnc-viewer-*.rpm
 ### Build
 
 Requires a Sailfish OS device with `rpm-build`, `qt5-qmake`, `libsailfishapp-devel`,
-`zlib-devel` and a C++ compiler, or the Sailfish SDK.
+`zlib-devel`, `qt5-qttools-linguist`, `desktop-file-utils` and a C++ compiler, or the Sailfish SDK.
 
 ```sh
 version=$(sed -n 's/^Version: *//p' rpm/harbour-vnc-viewer.spec)
@@ -117,7 +117,7 @@ git config core.hooksPath .githooks
 | `tests.yml` | Push, pull request | `lint` (actionlint, Python compile check), `tests` (both suites on Ubuntu) |
 | `commit-lint.yml` | Push, pull request | `commit-lint` (commitlint with `commitlint.config.js` over the new commits) |
 | `pr-title.yml` | Pull request | `pr-title` (title, the squash-merge message, is a Conventional Commit) |
-| `rpm.yml` | Pushed `v*` tag, manual | `tests`, `rpm` (aarch64 and armv7hl RPMs with the Sailfish OS SDK), `release` (GitHub release) |
+| `rpm.yml` | Pushed `v*` tag, manual | `tests`, `rpm` (aarch64, armv7hl and i486 RPMs with the Sailfish OS SDK), `release` (GitHub release) |
 
 The release tag must match the spec's version, e.g. `git tag v0.1.1 && git push origin v0.1.1`.
 

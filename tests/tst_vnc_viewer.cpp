@@ -354,6 +354,9 @@ void testParseAddress()
     checkAddress(QStringLiteral("VNC://pc"), QStringLiteral("pc"), 5900);
     checkAddress(QStringLiteral("[fe80::1]:5905"), QStringLiteral("fe80::1"), 5905);
     checkAddress(QStringLiteral("[::1]"), QStringLiteral("::1"), 5900);
+    // what ServerDialog shows for an IPv6 computer must parse back unchanged
+    checkAddress(QStringLiteral("[fd00::5]"), QStringLiteral("fd00::5"), 5900);
+    checkAddress(QStringLiteral("[fd12:3456::10]:5901"), QStringLiteral("fd12:3456::10"), 5901);
     checkBadAddress(QString());
     checkBadAddress(QStringLiteral("pc:abc"));
     checkBadAddress(QStringLiteral("pc:70000"));

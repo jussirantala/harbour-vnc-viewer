@@ -12,6 +12,8 @@ Page {
     property var server
     property string password: server.password || ""
     property bool askPassword: !password
+    // false until this page has started a connection; vnc may still hold the previous page's error
+    property bool attempted: false
     property bool everConnected: false
 
     readonly property bool connected: vnc.state === RfbClient.Connected
@@ -44,6 +46,7 @@ Page {
     showNavigationIndicator: !connected
 
     function start() {
+        attempted = true
         askPassword = false
         app.current = server
         vnc.connectToServer(server.host, server.port, password)
@@ -455,9 +458,9 @@ Page {
                 width: parent.width - 2 * x
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                color: vnc.state === RfbClient.Error ? Theme.errorColor : Theme.highlightColor
+                color: attempted && vnc.state === RfbClient.Error ? Theme.errorColor : Theme.highlightColor
                 text: {
-                    if (vnc.state === RfbClient.Error)
+                    if (attempted && vnc.state === RfbClient.Error)
                         return vnc.errorString
                     if (askPassword)
                         return qsTr("Enter the VNC password")

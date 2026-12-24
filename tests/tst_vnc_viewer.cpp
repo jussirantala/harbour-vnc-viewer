@@ -967,6 +967,14 @@ void testCorruptCompressedData()
         CHECK(s.failsWith(QStringLiteral("Invalid ZRLE tile type 17")));
     }
     {
+        // far more data than a 4x4 rectangle can need is refused instead of inflated
+        Session s;
+        CHECK(s.start(8, 8));
+        Deflater z;
+        s.sendUpdate(zrleRect(z, 0, 0, 4, 4, QByteArray(8 * 1024 * 1024, char(0))), 1);
+        CHECK(s.failsWith(QStringLiteral("Compressed data too large")));
+    }
+    {
         Session s;
         CHECK(s.start(8, 8));
         Deflater z;

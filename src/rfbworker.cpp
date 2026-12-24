@@ -449,7 +449,10 @@ void RfbWorker::messageLoop()
         case 3: {
             skip(3);
             const quint32 len = u32();
-            const QByteArray text = bytes(len);
+            // keep at most 1 MB; the rest of an oversized clipboard is read and dropped
+            const quint32 keep = qMin(len, quint32(1024 * 1024));
+            const QByteArray text = bytes(keep);
+            skip(len - keep);
             emit cutText(QString::fromLatin1(text));
             break;
         }
@@ -619,10 +622,10 @@ QByteArray RfbWorker::inflateExact(z_stream &zs, const QByteArray &in, int outSi
     return out;
 }
 
-QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in)
+QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in, int maxOut)
 {
     QByteArray out;
-    out.resize(qMax(4096, in.size() * 4));
+    out.resize(qMin(qMax(4096, in.size() * 4), maxOut + 1));
     zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(in.constData()));
     zs.avail_in = uInt(in.size());
     int produced = 0;
@@ -630,9 +633,9 @@ QByteArray RfbWorker::inflateAll(z_stream &zs, const QByteArray &in)
     // which would otherwise leak into the next rectangle)
     for (;;) {
         if (produced == out.size()) {
-            if (out.size() > 512 * 1024 * 1024)
+            if (out.size() > maxOut)
                 throw fail(tr("Compressed data too large"));
-            out.resize(out.size() * 2);
+            out.resize(int(qMin(qint64(out.size()) * 2, qint64(maxOut) + 1)));
         }
         zs.next_out = reinterpret_cast<Bytef *>(out.data() + produced);
         zs.avail_out = uInt(out.size() - produced);
@@ -765,7 +768,10 @@ void RfbWorker::decodeTight(int x, int y, int w, int h)
 
 void RfbWorker::decodeZrle(int x, int y, int w, int h)
 {
-    const QByteArray data = inflateAll(m_zrle, bytes(u32()));
+    // a tile needs at most 1 + 3 bytes per pixel; 1 MB of slack covers padded run lengths
+    const qint64 tiles = qint64((w + 63) / 64) * ((h + 63) / 64);
+    const int maxOut = int(qMin(qint64(w) * h * 4 + tiles * 64 + 1024 * 1024, qint64(512) * 1024 * 1024));
+    const QByteArray data = inflateAll(m_zrle, bytes(u32()), maxOut);
     Reader rd(data);
     QImage img = newImage(w, h);
     quint32 pal[128];

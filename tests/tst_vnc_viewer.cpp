@@ -822,6 +822,19 @@ void testServerMessages()
     CHECK(waitFor([&s] { return s.bells == 1 && s.clipboard.size() == 1; }));
     CHECK(s.clipboard.value(0) == QString::fromLatin1("h\xe9llo"));
     CHECK(s.client.state() == RfbClient::Connected);
+
+    // clipboard text beyond 1 MB is dropped, and the stream stays in sync (the Bell still arrives)
+    const int hugeLen = 1024 * 1024 + 1000;
+    QByteArray big;
+    put8(big, 3);
+    big.append(QByteArray(3, 0));
+    put32(big, quint32(hugeLen));
+    big.append(QByteArray(hugeLen, 'x'));
+    put8(big, 2);
+    s.server.send(big);
+    CHECK(waitFor([&s] { return s.bells == 2 && s.clipboard.size() == 2; }));
+    CHECK_EQ(s.clipboard.value(1).size(), 1024 * 1024);
+    CHECK(s.client.state() == RfbClient::Connected);
 }
 
 void testClientMessages()

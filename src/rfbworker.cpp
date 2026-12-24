@@ -2,7 +2,10 @@
 #include "rfbclient.h"
 #include "des.h"
 
+#include <QCoreApplication>
+#include <QMutex>
 #include <QMutexLocker>
+#include <QWaitCondition>
 #include <QStringList>
 #include <QVector>
 #include <QtEndian>
@@ -11,7 +14,9 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <new>
+#include <thread>
 #include <fcntl.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -49,6 +54,20 @@ void putU32(QByteArray &b, quint32 v) { putU16(b, quint16(v >> 16)); putU16(b, q
 RfbError fail(const QString &msg, bool auth = false) { return RfbError{msg, auth}; }
 
 // QImage reports a failed allocation as a null image, which must not be written to
+// getaddrinfo() cannot be interrupted, so it runs on its own thread and the worker polls abort
+// while it waits. An abandoned lookup frees its result when it finally returns.
+struct Lookup
+{
+    QByteArray host;
+    QByteArray port;
+    QMutex mutex;
+    QWaitCondition done;
+    bool finished = false;
+    bool abandoned = false;
+    int rc = 0;
+    addrinfo *res = nullptr;
+};
+
 QImage newImage(int w, int h)
 {
     QImage img(w, h, QImage::Format_RGB32);
@@ -67,7 +86,7 @@ struct Reader
     const uchar *take(int n)
     {
         if (n < 0 || pos + n > len)
-            throw fail(QStringLiteral("Truncated ZRLE data"));
+            throw fail(QCoreApplication::translate("RfbWorker", "Truncated ZRLE data"));
         const uchar *r = p + pos;
         pos += n;
         return r;
@@ -159,13 +178,40 @@ void RfbWorker::run()
 
 void RfbWorker::connectSocket()
 {
-    addrinfo hints;
-    memset(&hints, 0, sizeof hints);
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
+    const std::shared_ptr<Lookup> lookup = std::make_shared<Lookup>();
+    lookup->host = m_host.toUtf8();
+    lookup->port = QByteArray::number(m_port);
+    std::thread([lookup] {
+        addrinfo hints;
+        memset(&hints, 0, sizeof hints);
+        hints.ai_family = AF_UNSPEC;
+        hints.ai_socktype = SOCK_STREAM;
+        addrinfo *found = nullptr;
+        const int result = getaddrinfo(lookup->host.constData(), lookup->port.constData(), &hints, &found);
+        QMutexLocker lock(&lookup->mutex);
+        if (lookup->abandoned) {
+            if (result == 0)
+                freeaddrinfo(found);
+            return;
+        }
+        lookup->rc = result;
+        lookup->res = found;
+        lookup->finished = true;
+        lookup->done.wakeAll();
+    }).detach();
+    int rc = 0;
     addrinfo *res = nullptr;
-    const QByteArray port = QByteArray::number(m_port);
-    const int rc = getaddrinfo(m_host.toUtf8().constData(), port.constData(), &hints, &res);
+    {
+        QMutexLocker lock(&lookup->mutex);
+        while (!lookup->finished && !abort)
+            lookup->done.wait(&lookup->mutex, 100);
+        if (!lookup->finished) {
+            lookup->abandoned = true;
+            throw fail(tr("Cancelled"));
+        }
+        rc = lookup->rc;
+        res = lookup->res;
+    }
     if (rc != 0)
         throw fail(tr("Cannot resolve %1: %2").arg(m_host, QString::fromLocal8Bit(gai_strerror(rc))));
 

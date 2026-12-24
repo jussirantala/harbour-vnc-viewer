@@ -47,7 +47,10 @@ ApplicationWindow {
     function displayAddress(s) {
         // IPv6 hosts need brackets so the address parses back to the same host and port
         var h = s.host.indexOf(":") >= 0 ? "[" + s.host + "]" : s.host
-        return s.port === 5900 ? h : h + ":" + s.port
+        if (s.port === 5900)
+            return h
+        // "host:N" with N below 100 means display N, so a real low port needs "::"
+        return h + (s.port < 100 && h === s.host ? "::" : ":") + s.port
     }
 
     RfbClient {

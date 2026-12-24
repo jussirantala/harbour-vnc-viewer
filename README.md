@@ -22,7 +22,7 @@ Both entries below ("Office desk", "Cellar sensor PC") and their addresses are m
 | Quality | Adjustable JPEG quality for Tight servers |
 | Keyboard | Text input (including non-Latin characters), Esc, Tab, arrows, Home/End, PgUp/PgDn, F1-F12, latching Ctrl/Alt/Shift/Win, Ctrl+Alt+Del |
 | Clipboard | Server clipboard goes to the phone; a toolbar button pastes the phone's clipboard on the computer |
-| Computers | Saved list; password optional (asked on connect if not saved) |
+| Computers | Saved list (IPv6 addresses go in brackets, e.g. `[fe80::1]:5901`); password optional (asked on connect if not saved) |
 | System | Cover shows the remote screen; updates pause in the background; display stays on while connected |
 
 ### Input modes
